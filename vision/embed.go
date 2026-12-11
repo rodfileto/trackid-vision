@@ -15,6 +15,24 @@ const (
 	recognizerOutputName = "1333"
 )
 
+// recognizerNames reads the recognizer's input and output names from the model: any ArcFace-style ONNX with one
+// 112x112 RGB input and one embedding output, normalized as (x-127.5)/127.5 -- AuraFace's glintr100.onnx ("data" ->
+// "1333") or InsightFace's w600k_r50.onnx ("input.1" -> "683"). A model that can't be read keeps the AuraFace names,
+// and loading it then says what is wrong.
+func recognizerNames(path string) (input, output string, err error) {
+	inputs, outputs, err := ort.GetInputOutputInfo(path)
+	if err != nil {
+		return recognizerInputName, recognizerOutputName, nil
+	}
+	if len(inputs) != 1 || len(outputs) != 1 {
+		return "", "", fmt.Errorf("recognizer %s: %d inputs and %d outputs, want one of each", path, len(inputs), len(outputs))
+	}
+	if d := inputs[0].Dimensions; len(d) != 4 || d[1] != 3 || d[2] != alignedSize || d[3] != alignedSize {
+		return "", "", fmt.Errorf("recognizer %s: input %v, want [N 3 %d %d]", path, d, alignedSize, alignedSize)
+	}
+	return inputs[0].Name, outputs[0].Name, nil
+}
+
 // Embed runs the recognition model on an already-aligned 112x112 face crop,
 // returning the raw 512-d embedding (not yet L2-normalized).
 func (s *Service) Embed(aligned *rgbImage) ([]float32, error) {

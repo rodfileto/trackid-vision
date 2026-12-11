@@ -213,3 +213,44 @@ func TestYuNetMatchesOracle(t *testing.T) {
 			o.Bbox, bestIoU, worst, dets[best].Score, o.Score)
 	}
 }
+
+// TestRecognizerNamesFromTheModel: the recognizer's tensors are named by the model, so AuraFace's glintr100.onnx and
+// InsightFace's w600k_r50.onnx (buffalo_l, at ../models/w600k_r50.onnx when present) both load.
+func TestRecognizerNamesFromTheModel(t *testing.T) {
+	if err := ensureInitialized("../onnxruntime-gpu/libonnxruntime.so"); err != nil {
+		t.Fatal(err)
+	}
+	if in, out, err := recognizerNames("../models/glintr100.onnx"); err != nil || in != "data" || out != "1333" {
+		t.Errorf("glintr100: %q %q %v", in, out, err)
+	}
+	if _, err := os.Stat("../models/w600k_r50.onnx"); err != nil {
+		t.Skip("../models/w600k_r50.onnx (InsightFace's buffalo_l) is not here")
+	}
+	if in, out, err := recognizerNames("../models/w600k_r50.onnx"); err != nil || in != "input.1" || out != "683" {
+		t.Errorf("w600k_r50: %q %q %v", in, out, err)
+	}
+	svc, err := NewService(Config{
+		Detector:          DetectorSCRFD,
+		DetectorPath:      "../models/scrfd_10g_bnkps.onnx",
+		RecognizerPath:    "../models/w600k_r50.onnx",
+		SharedLibraryPath: "../onnxruntime-gpu/libonnxruntime.so",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	f, err := os.Open("testdata/faces.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	faces, err := svc.DetectAndEmbed(f)
+	if err != nil || len(faces) != len(loadOracle(t)) {
+		t.Fatalf("%d faces, %v", len(faces), err)
+	}
+	for i, face := range faces {
+		if len(face.Embedding) != 512 {
+			t.Errorf("face %d: %d-d embedding, want 512", i, len(face.Embedding))
+		}
+	}
+}

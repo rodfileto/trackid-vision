@@ -81,10 +81,15 @@ func NewService(cfg Config) (*Service, error) {
 		return nil, err
 	}
 
+	input, output, err := recognizerNames(cfg.RecognizerPath)
+	if err != nil {
+		detector.Close()
+		return nil, err
+	}
 	recognizer, err := ort.NewDynamicAdvancedSession(
 		cfg.RecognizerPath,
-		[]string{recognizerInputName},
-		[]string{recognizerOutputName},
+		[]string{input},
+		[]string{output},
 		sessionOpts,
 	)
 	if err != nil {

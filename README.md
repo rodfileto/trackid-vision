@@ -32,7 +32,9 @@ by hand:
 
 - **ONNX model weights**, under `models/`: an ArcFace-style recognizer
   (AuraFace-v1's `glintr100.onnx`, from
-  [`fal/AuraFace-v1`](https://huggingface.co/fal/AuraFace-v1)) and a face
+  [`fal/AuraFace-v1`](https://huggingface.co/fal/AuraFace-v1), or
+  InsightFace's `w600k_r50.onnx`, from its `buffalo_l` pack; see
+  [Choosing a recognizer](#choosing-a-recognizer)) and a face
   detector: YuNet (`face_detection_yunet_2026may.onnx`, from the
   [OpenCV Zoo](https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet))
   or InsightFace's SCRFD (`scrfd_10g_bnkps.onnx`, also mirrored in the fal
@@ -116,6 +118,7 @@ licence and are not bundled.
 | File | Origin | Terms |
 |---|---|---|
 | `glintr100.onnx` (recognizer) | fal's own AuraFace-v1 weights | Apache-2.0, per the [model card](https://huggingface.co/fal/AuraFace-v1); fal states it was trained on commercially and publicly available data "to enable its usage in commercial setting" (the training data itself is not disclosed). |
+| `w600k_r50.onnx` (recognizer) | InsightFace's ArcFace R50 trained on WebFace600K, from the `buffalo_l` pack | **Non-commercial research only**, as for SCRFD below. |
 | `face_detection_yunet_2026may.onnx` (detector) | OpenCV Zoo's YuNet (Shiqi Yu), the dynamic-shape export of `face_detection_yunet_2023mar.onnx` | MIT for the model and BSD-3-Clause for its [training code](https://github.com/ShiqiYu/libfacedetection.train). It was trained on WIDER Face, whose own licence is CC BY-NC-ND; whether that reaches trained weights is unsettled, and the author states no restriction. |
 | `scrfd_10g_bnkps.onnx` (detector) | InsightFace's SCRFD, byte-identical to the one in InsightFace's `antelopev2` pack | **Non-commercial research only.** InsightFace states that its models, and models trained on its annotated data, are for [non-commercial research purposes only](https://github.com/deepinsight/insightface#license). The Apache-2.0 label on the fal repository covers fal's own weights and cannot re-license this file. |
 
@@ -126,6 +129,17 @@ when asked for (`vision.DetectorSCRFD`); the default is YuNet since
 2026-10-20. A caller that left `Config.Detector` empty with an SCRFD file in
 `DetectorPath` must now set `vision.DetectorSCRFD` explicitly. The recognizer's training data is described only as "a
 commercial dataset".
+
+### Choosing a recognizer
+
+`Config.RecognizerPath` takes any ArcFace-style ONNX with one 112x112 RGB
+input and one 512-d output, normalized as (x-127.5)/127.5; the tensor names
+are read from the model. AuraFace-v1 (`glintr100.onnx`) is the commercially
+usable one. InsightFace's `w600k_r50.onnx` separates people better (on 257
+forensic comparisons, equal error rate 0.21% against AuraFace's 2.30%) but is
+**non-commercial research only**. Their similarity scales differ, so set
+thresholds per recognizer, and do not mix embeddings of the two in one
+database.
 
 ### Choosing a detector
 
